@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io'; // 👈 مكتبة جديدة لإنشاء السيرفر الوهمي
 import 'package:firedart/firedart.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -10,25 +11,35 @@ void main() async {
   print("🧠⚡ محرك السيولة الشامل (The Master Node) يعمل الآن");
   print("==================================================");
 
+  // --- 🌐 الخدعة الهندسية (Dummy HTTP Server) لمنصة Render ---
+  // نفتح منفذ (Port) لكي تظن السحابة أننا موقع إلكتروني ولا تغلق السيرفر
+  var port = int.parse(Platform.environment['PORT'] ?? '8080');
+  var server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+  print("🌐 [Health Check]: تم فتح الباب الوهمي للسحابة على بورت $port");
+
+  // إذا حاول أي شخص الدخول للرابط، نعطيه هذه الرسالة فقط
+  server.listen((HttpRequest request) {
+    request.response
+      ..write('Smart Liquidity Master Node is Running 24/7! 🚀')
+      ..close();
+  });
+  // -------------------------------------------------------------
+
   Firestore.initialize(projectId);
   print("☁️ تم الربط السحابي بنجاح.");
 
-  // 1. أنبوب التيكر الشامل (شبكة العنكبوت)
   final marketChannel = WebSocketChannel.connect(
     Uri.parse('wss://stream.binance.com:9443/ws/!ticker@arr'),
   );
-  // 2. أنبوب الأسعار الحقيقية (الارتباط بين الذهب والبيتكوين)
   final tradeChannel = WebSocketChannel.connect(
     Uri.parse('wss://stream.binance.com:9443/ws/btcusdt@trade/paxgusdt@trade'),
   );
-  // 3. أنبوب دفتر الأوامر (صائد الحيتان)
   final depthChannel = WebSocketChannel.connect(
     Uri.parse('wss://stream.binance.com:9443/ws/btcusdt@depth20@100ms'),
   );
 
   print("📡 جميع الرادارات الـ 3 متصلة وتعمل بالتوازي...\n");
 
-  // --- ذواكر الذكاء الاصطناعي ---
   List<double> btcMemory = [];
   List<double> paxgMemory = [];
   DateTime? lastCorrelationSignal;
@@ -47,7 +58,6 @@ void main() async {
     'LINKUSDT',
   ];
 
-  // 🕸️ 1. تشغيل شبكة العنكبوت
   marketChannel.stream.listen((message) {
     final List<dynamic> data = jsonDecode(message);
     for (var ticker in data) {
@@ -59,7 +69,6 @@ void main() async {
               ((currentPrice - lastPrices[symbol]!) / lastPrices[symbol]!) *
               100;
           if (percentChange.abs() >= 0.25) {
-            // تم رفع الحساسية قليلاً لتقليل الإزعاج
             DateTime now = DateTime.now();
             if (!lastSpiderSignals.containsKey(symbol) ||
                 now.difference(lastSpiderSignals[symbol]!).inSeconds > 45) {
@@ -81,7 +90,6 @@ void main() async {
     }
   });
 
-  // ⚖️ 2. تشغيل مصفوفة الارتباط (BTC vs Gold)
   tradeChannel.stream.listen((message) {
     final data = jsonDecode(message);
     double currentPrice = double.parse(data['p']);
@@ -115,7 +123,6 @@ void main() async {
     }
   });
 
-  // 🐋 3. تشغيل صائد الحيتان (Order Book)
   depthChannel.stream.listen((message) {
     final data = jsonDecode(message);
     double totalBids = 0.0, totalAsks = 0.0;
@@ -128,7 +135,6 @@ void main() async {
       if (lastWhaleSignal == null ||
           now.difference(lastWhaleSignal!).inSeconds > 45) {
         if (buySellRatio > 4.0) {
-          // يجب أن يكون الشراء 4 أضعاف البيع (جدار صلب)
           lastWhaleSignal = now;
           print(
             "🐋 [الحيتان]: جدار شراء مخفي! (${buySellRatio.toStringAsFixed(1)}x)",
@@ -140,7 +146,6 @@ void main() async {
             'السيولة الشرائية المعلقة تفوق البيع بـ ${buySellRatio.toStringAsFixed(1)} أضعاف',
           );
         } else if (buySellRatio < 0.25) {
-          // البيع 4 أضعاف الشراء
           lastWhaleSignal = now;
           print(
             "🐋 [الحيتان]: جدار بيع مخفي! (${(1 / buySellRatio).toStringAsFixed(1)}x)",
